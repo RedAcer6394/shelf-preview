@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shared preview</title>
+<style>body{margin:0;background:#0e0e10;color:white;font:16px system-ui;display:grid;min-height:100dvh;place-items:center}main{text-align:center;padding:20px}p{color:#bbb}iframe{position:fixed;inset:0;border:0;width:100%;height:100%}</style>
+<main><h1>Shared preview</h1><p id="msg">Open the complete link provided by the owner.</p></main>
+<script>
+async function openPreview(){
+ const token=location.hash.slice(1);
+ if(!/^[\w-]{43}$/.test(token))return;
+ const msg=document.querySelector('#msg');msg.textContent='Opening preview…';
+ try{
+ const raw=Uint8Array.from(atob(token.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0));
+ const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+ const response=await fetch('content.bin',{cache:'no-store'});
+ if(!response.ok)throw Error();
+ const data=new Uint8Array(await response.arrayBuffer());
+ const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12)},key,data.slice(12));
+ const frame=document.createElement('iframe');frame.title='Shared site';frame.sandbox='allow-scripts allow-downloads';
+ frame.src=URL.createObjectURL(new Blob([plain],{type:'text/html;charset=utf-8'}));
+ document.body.replaceChildren(frame);
+ }catch{msg.textContent='Could not open this preview. Check the complete link or request a new one.'}
+}
+openPreview();onhashchange=()=>location.reload();
+</script></html>
