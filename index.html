@@ -9,14 +9,25 @@ async function openPreview(){
  try{
  const raw=Uint8Array.from(atob(token.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0));
  const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
- const response=await fetch('content.bin',{cache:'no-store'});
- if(!response.ok)throw Error();
- const data=new Uint8Array(await response.arrayBuffer());
- const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12)},key,data.slice(12));
+ const [response,api]=await Promise.all([fetch('content.bin',{cache:'no-store'}),fetch('https://motion-shelf-downloads-6394.alightpeony5.chatgpt.site/catalog',{cache:'no-store',credentials:'omit'})]);
+ if(!response.ok||!api.ok)throw Error();
+ async function decrypt(data){
+ const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12)},key,data.slice(12));
+ return new TextDecoder().decode(bytes);
+ }
+ const shell=await decrypt(new Uint8Array(await response.arrayBuffer()));
+ const {parts}=await api.json();
+ const files={},shelf={tools:[],repo:'',coffee:''};
+ for(const part of parts){
+ const item=JSON.parse(await decrypt(Uint8Array.from(atob(part),c=>c.charCodeAt(0))));
+ shelf.tools.push(item.tool);Object.assign(files,item.files);
+ }
+ const safe=o=>JSON.stringify(o).replaceAll('<','\\u003c');
+ const plain=shell.replace('/*INSERT_CATALOG*/',()=> 'const files='+safe(files)+';const shelf='+safe(shelf)+';\n');
  const frame=document.createElement('iframe');frame.title='Shared site';frame.sandbox='allow-scripts allow-downloads';
  frame.src=URL.createObjectURL(new Blob([plain],{type:'text/html;charset=utf-8'}));
  document.body.replaceChildren(frame);
- }catch{msg.textContent='Could not open this preview. Check the complete link or request a new one.'}
+ }catch{msg.textContent='Could not open this preview. Check the complete link or try again in a moment.'}
 }
 openPreview();onhashchange=()=>location.reload();
 </script></html>
